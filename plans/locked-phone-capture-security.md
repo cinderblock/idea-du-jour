@@ -120,14 +120,12 @@ uses "Hey Siri" while locked).
    - *Needs a secure approval:* infra/ops (existing CLAUDE.md rule), messages (iMessage, email,
      Slack), Home Assistant / physical, money or paid compute, deleting data, anything in other
      people's projects.
-   - Secure approval channel: **the ops "ask" worker** (`ci-question.isozilla.com`, ops
-     `cloudflare/workers/ask/`, design `plans/ci-input-service.md`; first search missed it
-     because it's named "ask"). Already built: durable keyed requests, answer page, passkey
-     sessions, PWA + Web Push, long-poll answers. Deployed 2026-07-24 but **not live-usable
-     yet**: the 3 prod secrets, the first passkey bootstrap and the GitHub App are still on
-     Cameron's list there. Gap for this use: its only machine principal is GitHub OIDC (a CI
-     run). Agents on the PC need a new principal (e.g. a bearer token scoped to "create/poll
-     own requests"), an ops change that needs his per-change yes.
+   - Secure approval channel: **the ops `operator` worker** (`operator.isozilla.com`, ops
+     `cloudflare/workers/operator/`, design `plans/ci-input-service.md`; it was the `ask`
+     worker on `ci-question.isozilla.com` until ops `plans/operator-rename.md`, 2026-11).
+     Built and live: durable keyed requests, answer page, passkey sessions, PWA + Web Push,
+     long-poll answers. Agents on Cameron's machines now ask through it with a per-machine
+     `requester` API client token (ops `plans/ask-agent-questions.md`), not only GitHub OIDC.
 
 ## Decisions already made (don't re-ask)
 - Research and proposal first; no change without a per-change yes (Cameron, 2026-11-16).
@@ -142,7 +140,7 @@ uses "Hey Siri" while locked).
       shown on `/devices`, README updated. `93d011e`, pushed (deploys via Renovate). Tested on a
       temp DB: unchanged captures log nothing; name and model changes log from/to/IP.
 - [x] Cameron's picks (2026-11-16): tiered C yes; close registration + don't dispatch held
-      captures yes; use the ops ask worker for approvals yes; Siri-when-locked stays ON.
+      captures yes; use the ops ask worker (now `operator`) for approvals yes; Siri-when-locked stays ON.
 - [x] Registration closes once a device is approved; `/devices` can open a 30-minute window;
       captures released by approval are marked dispatched (`held`) and never reach agents.
       `49b2150`, pushed. Tested on a temp DB (fresh = open, after approve = 403 for new IDs,
@@ -159,9 +157,9 @@ uses "Hey Siri" while locked).
       plans/dispatch-daily-threads.md and push"); the thread should ask instead of acting.
 - [ ] Deploy of `49b2150` (in image `91b1c5e`, CI smoke passed): waiting on ops Renovate to
       bump the idj pin (prod still `c837198` at 2026-11-16 ~5:00 PM PST).
-- [ ] Ops ask worker as the approval channel: Cameron finishes its setup (3 prod secrets, first
-      passkey); then stage an ops change adding an agent principal (per-change yes), then a
-      helper the threads call to ask and wait.
+- [ ] Ops `operator` worker as the approval channel: its setup and the agent principal
+      (per-machine `requester` tokens) are done in ops (2026-11); left: a helper the threads
+      call to ask and wait.
 - [ ] If C: draft the exact dispatcher-prompt and thread-message wording, show it, then apply in a
       full-access thread or by hand (auto threads can't edit the task: `runtime_mode_escalation_denied`).
 
