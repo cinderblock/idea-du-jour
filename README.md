@@ -18,7 +18,8 @@ and progress.
 - **Web auth:** Passkey / WebAuthn (Face ID). Single-user; first visit creates a passkey,
   after that the inbox is locked to it. Session is a signed cookie; web routes + server
   functions require it. *(Ceremony needs a real authenticator to exercise — see plan.)*
-- **API auth:** bearer tokens — *capture* (write-only, for Siri) and *agent* (read + comment).
+- **API auth:** bearer tokens — *capture* (write-only, for Siri), *read* (read-only, for other
+  apps), and *agent* (read + comment).
 - **Agent enrichment:** captures are asynchronously classified/tagged/summarized by Claude
   (`claude-sonnet-5` via the Anthropic SDK) and written back as an `item.enriched` event —
   off when no `ANTHROPIC_API_KEY` is set. Never blocks or fails the capture path.

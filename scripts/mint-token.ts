@@ -1,15 +1,15 @@
 /**
  * Mint an API token and print the one-time secret.
- * Usage: bun run scripts/mint-token.ts <capture|agent> "<label>"
+ * Usage: bun run scripts/mint-token.ts <capture|read|agent> "<label>"
  */
 import { client } from '../src/db/client'
-import { mintToken, type Scope } from '../src/server/tokens'
+import { isScope, mintToken } from '../src/server/tokens'
 
-const scope = process.argv[2] as Scope
+const scope = process.argv[2]
 const label = process.argv[3] ?? 'unnamed'
 
-if (scope !== 'capture' && scope !== 'agent') {
-  console.error('usage: bun run scripts/mint-token.ts <capture|agent> "<label>"')
+if (!isScope(scope)) {
+  console.error('usage: bun run scripts/mint-token.ts <capture|read|agent> "<label>"')
   process.exit(1)
 }
 

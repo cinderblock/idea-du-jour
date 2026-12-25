@@ -19,8 +19,9 @@ Non-negotiables:
 - **Store: SQLite, append-only event log** as source of truth + a rebuildable `items`
   projection for fast reads. One file, trivial backup, WAL for single-user concurrency.
 - **Web (human) auth: Passkey / WebAuthn** (`@simplewebauthn`). Face ID unlocks the PWA.
-- **API auth: bearer tokens**, two scopes:
+- **API auth: bearer tokens**, three scopes:
   - *capture* tokens = write-only (Siri shortcuts hold these; leak = append-only blast radius).
+  - *read* tokens = read items and events, change nothing (other apps, such as Daybook's timeline, hold these).
   - *agent* tokens = read + comment (Claude skill holds these).
 - **Runtime: Bun** (`bun:sqlite`, no native build) unless TanStack Start friction forces Node.
 - **ORM: Drizzle** (type-safe, first-class SQLite + bun:sqlite).
@@ -56,7 +57,7 @@ Non-negotiables:
 ### API surface
 - `POST /api/capture` — *capture* token. Accepts JSON `{text, kind?, tags?, ts?}` OR raw
   `text/plain`. Forgiving. Returns `{id}`. **This is the Siri endpoint.**
-- `GET  /api/items?status=&since=&q=&kind=` — *agent* token. List/search.
+- `GET  /api/items?status=&since=&q=&kind=` — *read* token. List/search.
 - `GET  /api/items/:id`
 - `POST /api/items/:id/comment` — *agent* token.
 - `POST /api/items/:id/done` / `/reopen`

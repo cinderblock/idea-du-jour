@@ -12,6 +12,7 @@ import {
   getAuth,
   revokeTokenFn,
 } from '../server/webapi'
+import type { Scope } from '../server/tokens'
 import { wasAuthed } from '../ui/offline'
 import { relativeTime } from '../ui/util'
 
@@ -61,7 +62,7 @@ function Setup() {
   const [fresh, setFresh] = useState<{ secret: string; label: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
-  async function mint(scope: 'capture' | 'agent', label: string) {
+  async function mint(scope: Scope, label: string) {
     setBusy(true)
     try {
       const t = await createToken({ data: { scope, label } })
@@ -135,12 +136,19 @@ function Setup() {
       {/* 3. tokens */}
       <section className="mt-6">
         <h2 className="text-sm font-semibold">3. Tokens</h2>
-        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-          <strong>capture</strong> = write-only (safe for shortcuts — it can only add).{' '}
-          <strong>agent</strong> = read + comment (for Claude).
-        </p>
+        <ul className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+          <li>
+            <strong>capture</strong>: add only (safe for shortcuts)
+          </li>
+          <li>
+            <strong>read</strong>: read only (for other apps, such as Daybook)
+          </li>
+          <li>
+            <strong>agent</strong>: read and comment (for Claude)
+          </li>
+        </ul>
 
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
             disabled={busy}
@@ -148,6 +156,14 @@ function Setup() {
             className="rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40 dark:bg-white dark:text-gray-900"
           >
             New capture token
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => mint('read', 'daybook')}
+            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium disabled:opacity-40 dark:border-gray-700"
+          >
+            New read token
           </button>
           <button
             type="button"

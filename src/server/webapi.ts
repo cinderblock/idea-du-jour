@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { currentUserId, requireUserId } from './auth'
-import { listTokens, mintToken, revokeToken, type Scope } from './tokens'
+import { isScope, listTokens, mintToken, revokeToken, type Scope } from './tokens'
 import {
   approveDevice,
   listDevices,
@@ -97,7 +97,7 @@ export const createToken = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     requireUserId()
     const label = data.label.trim() || 'unnamed'
-    if (data.scope !== 'capture' && data.scope !== 'agent') {
+    if (!isScope(data.scope)) {
       throw new Error('invalid scope')
     }
     const { secret, token } = await mintToken(data.scope, label)

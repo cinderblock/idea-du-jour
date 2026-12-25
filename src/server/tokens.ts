@@ -3,7 +3,12 @@ import { desc, eq } from 'drizzle-orm'
 import { db } from '../db/client'
 import { tokens, type Token } from '../db/schema'
 
-export type Scope = 'capture' | 'agent'
+export const SCOPES = ['capture', 'read', 'agent'] as const
+export type Scope = (typeof SCOPES)[number]
+
+export function isScope(value: unknown): value is Scope {
+  return SCOPES.includes(value as Scope)
+}
 
 const PREFIX = 'idj'
 
@@ -49,7 +54,7 @@ function parseBearer(request: Request): string | null {
   return m ? m[1].trim() : null
 }
 
-/** capture-scope tokens may only capture; agent-scope may do everything. */
+/** capture-scope tokens may only capture, read-scope only read items and events; agent-scope may do everything. */
 function scopeSatisfies(have: string, need: Scope): boolean {
   if (have === 'agent') return true
   return have === need

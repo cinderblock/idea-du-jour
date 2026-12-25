@@ -7,7 +7,7 @@ export const Route = createFileRoute('/api/items/$id')({
     handlers: {
       GET: async ({ request, params }) => {
         try {
-          await authenticate(request, 'agent')
+          await authenticate(request, 'read')
         } catch (e) {
           if (e instanceof AuthError) {
             return Response.json({ error: e.message }, { status: e.status })

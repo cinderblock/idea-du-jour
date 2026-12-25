@@ -9,7 +9,7 @@ export const Route = createFileRoute('/api/events')({
       // The `nextCursor` in the response is the seq to pass on the next poll.
       GET: async ({ request }) => {
         try {
-          await authenticate(request, 'agent')
+          await authenticate(request, 'read')
         } catch (e) {
           if (e instanceof AuthError) {
             return Response.json({ error: e.message }, { status: e.status })

@@ -70,6 +70,17 @@ token="$(docker exec "$name" bun run scripts/mint-token.ts capture smoke | grep 
 check 'text capture' 201 -X POST -H "Authorization: Bearer ${token}" \
 	-H 'Content-Type: text/plain' --data 'todo: smoke test #ci' "${base}/api/capture"
 
+check 'capture token cannot read' 403 -H "Authorization: Bearer ${token}" "${base}/api/items"
+reader="$(docker exec "$name" bun run scripts/mint-token.ts read smoke | grep -oE 'idj_read_[A-Za-z0-9_-]+')"
+check 'read token lists items' 200 -H "Authorization: Bearer ${reader}" "${base}/api/items"
+item="$(grep -oE '"id":"[0-9A-Z]{26}"' "$body" | head -1 | cut -d'"' -f4)"
+check 'read token opens an item' 200 -H "Authorization: Bearer ${reader}" "${base}/api/items/${item}"
+check 'read token cannot capture' 403 -X POST -H "Authorization: Bearer ${reader}" \
+	-H 'Content-Type: text/plain' --data x "${base}/api/capture"
+check 'read token cannot finish an item' 403 -X POST -H "Authorization: Bearer ${reader}" "${base}/api/items/${item}/done"
+check 'read token cannot comment' 403 -X POST -H "Authorization: Bearer ${reader}" \
+	-H 'Content-Type: text/plain' --data x "${base}/api/items/${item}/comment"
+
 # One second of 8 kHz 16-bit silence: a 44-byte WAV header, then zeros.
 {
 	printf 'RIFF'

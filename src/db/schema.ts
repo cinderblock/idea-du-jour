@@ -72,8 +72,9 @@ export type AudioRef = {
 }
 
 /**
- * tokens — bearer API tokens. Two scopes:
+ * tokens — bearer API tokens. Three scopes:
  *   capture = write-only (Siri shortcuts hold these)
+ *   read    = read items and events, change nothing (other apps hold these)
  *   agent   = read + comment (Claude skill holds these)
  * Only a SHA-256 hash of the secret is stored; `id` is the lookup prefix.
  */
