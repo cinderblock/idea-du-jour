@@ -111,7 +111,15 @@ every 5 minutes; `bun run transcribe:pending` forces it.
   locally, and posts the text back, so the GPU box needs no inbound access. New captures
   wake it at once. Env: `IDJ_BASE_URL`, `IDJ_AGENT_TOKEN`, `WHISPER_URL`, optional
   `TRANSCRIBE_MODEL` / `TRANSCRIBE_LANGUAGE` / `WHISPER_API_KEY`.
+  A second worker can run as a *standby* on a machine without a GPU: with
+  `STANDBY_AFTER_SECONDS=300` it only takes recordings the main worker has left waiting that
+  long. Raise `TRANSCRIBE_TIMEOUT_MINUTES` there, since a CPU is slow. If both finish the same
+  recording, the first transcript wins.
 - *Push:* set `TRANSCRIBE_URL` on the idj server and it calls Whisper itself.
+
+**Knowing when it's stuck.** `GET /health` (no auth) answers 503 while a recording has waited
+5 minutes for its transcript, and for 5 minutes after a late one arrives, so an uptime monitor
+notices even when a standby picks up the work.
 
 **The vocabulary is agent-maintained.** Whisper is primed with a word list (`/api/glossary`,
 versioned, append-only) plus your most-used tags. A scheduled T3 Code task reads recent

@@ -12,6 +12,9 @@
  *   WHISPER_API_KEY    optional
  *   TRANSCRIBE_MODEL   default Systran/faster-whisper-large-v3
  *   TRANSCRIBE_LANGUAGE default en
+ *   STANDBY_AFTER_SECONDS  run as a standby: only take recordings that have
+ *                      waited this long, i.e. when the main worker is down
+ *   TRANSCRIBE_TIMEOUT_MINUTES  per recording, default 10 (raise it on a CPU)
  *
  *   bun run scripts/transcribe-worker.ts
  */
@@ -23,6 +26,8 @@ const whisperUrl = need('WHISPER_URL').replace(/\/+$/, '')
 const whisperKey = process.env.WHISPER_API_KEY || undefined
 const model = process.env.TRANSCRIBE_MODEL || 'Systran/faster-whisper-large-v3'
 const language = process.env.TRANSCRIBE_LANGUAGE ?? 'en'
+const standbyAfter = positive('STANDBY_AFTER_SECONDS')
+const timeoutMinutes = positive('TRANSCRIBE_TIMEOUT_MINUTES') ?? 10
 
 const auth = { Authorization: `Bearer ${token}` }
 
@@ -43,6 +48,18 @@ function need(name: string): string {
     process.exit(2)
   }
   return v
+}
+
+/** An optional positive number. Set to anything else, it's a config mistake: stop. */
+function positive(name: string): number | undefined {
+  const v = process.env[name]
+  if (!v) return undefined
+  const n = Number(v)
+  if (!Number.isFinite(n) || n <= 0) {
+    console.error(`[worker] ${name} must be a positive number, not ${JSON.stringify(v)}`)
+    process.exit(2)
+  }
+  return n
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -77,7 +94,9 @@ async function ensureModel(): Promise<void> {
 }
 
 async function fetchJobs(): Promise<Job[]> {
-  const res = await fetch(`${base}/api/transcribe/queue?wait=8&limit=5`, {
+  // A standby takes one at a time, so it notices when the main worker is back.
+  const query = standbyAfter ? `wait=8&limit=1&minWait=${standbyAfter}` : 'wait=8&limit=5'
+  const res = await fetch(`${base}/api/transcribe/queue?${query}`, {
     headers: auth,
     signal: AbortSignal.timeout(30_000),
   })
@@ -100,6 +119,7 @@ async function runJob(job: Job): Promise<void> {
     audio,
     mime: job.mime,
     filename: job.filename,
+    timeoutMs: timeoutMinutes * 60_000,
   })
 
   const post = await fetch(`${base}${job.transcript}`, {
@@ -109,7 +129,9 @@ async function runJob(job: Job): Promise<void> {
     signal: AbortSignal.timeout(30_000),
   })
   if (!post.ok) throw new Error(`transcript ${job.id} answered ${post.status}: ${(await post.text()).slice(0, 200)}`)
-  log(`${job.id}: ${audio.byteLength} bytes in ${Date.now() - started} ms: ${JSON.stringify(text.slice(0, 80))}`)
+  const { duplicate } = (await post.json()) as { duplicate?: boolean }
+  const outcome = duplicate ? 'already transcribed by another worker, dropped' : JSON.stringify(text.slice(0, 80))
+  log(`${job.id}: ${audio.byteLength} bytes in ${Date.now() - started} ms: ${outcome}`)
 }
 
 let stopping = false
@@ -120,7 +142,10 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   })
 }
 
-log(`idj ${base}, whisper ${whisperUrl}, model ${model}`)
+log(
+  `idj ${base}, whisper ${whisperUrl}, model ${model}` +
+    (standbyAfter ? `, standby: takes recordings after ${standbyAfter}s` : ''),
+)
 await ensureModel()
 
 let backoff = 0

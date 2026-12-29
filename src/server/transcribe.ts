@@ -71,6 +71,8 @@ export async function recordTranscript(opts: {
   model: string
   prompt?: string
   actor?: string
+  /** The worker's token, so the history shows which worker did it. */
+  tokenId?: string
 }): Promise<void> {
   const text = opts.text.trim() || NO_SPEECH
   const first = !(await getItem(opts.itemId))?.item.transcribedTs

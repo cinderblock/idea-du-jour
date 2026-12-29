@@ -1,5 +1,5 @@
 import { ulid } from 'ulid'
-import { and, asc, desc, eq, gt, isNotNull, isNull, ne } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { events, items, type AudioRef, type Event, type Item } from '../db/schema'
 import { saveAudio } from './audio'
@@ -130,6 +130,7 @@ export async function transcribeItem(opts: {
   model: string
   prompt?: string
   actor?: Actor
+  tokenId?: string | null
   ts?: number
 }): Promise<string> {
   const item = await requireItem(opts.itemId)
@@ -145,7 +146,7 @@ export async function transcribeItem(opts: {
       type: 'item.transcribed',
       itemId: opts.itemId,
       actor: opts.actor ?? 'agent:whisper',
-      tokenId: null,
+      tokenId: opts.tokenId ?? null,
       payload: { text: opts.text, model: opts.model, prompt: opts.prompt ?? null },
     })
     await tx
@@ -245,14 +246,55 @@ export async function listUndispatched(since: number, limit = 20) {
   return rows.filter((i) => !i.audio || i.transcribedTs)
 }
 
-/** Voice captures still waiting for a transcript (oldest first). */
-export async function listUntranscribed(limit = 20) {
+/**
+ * When a recording joined the transcription queue: its capture, or the latest
+ * request to transcribe it again. Not `createdTs` (an old recording sent for
+ * re-transcription has only just been queued) and not `updatedTs` (a comment
+ * moves it).
+ */
+const queuedTs = sql<number>`(
+  select max(e.ts) from events e
+  where e.item_id = "items"."id"
+    and e.type in ('item.created', 'item.transcription_requested')
+)`
+
+/**
+ * Voice captures still waiting for a transcript (oldest first). With
+ * `minWaitMs`, only those that have waited at least that long.
+ */
+export async function listUntranscribed(limit = 20, minWaitMs = 0) {
   return db
     .select()
     .from(items)
-    .where(and(isNotNull(items.audio), isNull(items.transcribedTs)))
+    .where(
+      and(
+        isNotNull(items.audio),
+        isNull(items.transcribedTs),
+        minWaitMs > 0 ? sql`${queuedTs} <= ${Date.now() - minWaitMs}` : undefined,
+      ),
+    )
     .orderBy(asc(items.createdTs))
     .limit(limit)
+}
+
+/**
+ * Is any recording waiting longer than `maxWaitMs` for its transcript, or did
+ * one that waited that long get it within the last `recentMs`?
+ */
+export async function hasLateTranscription(maxWaitMs: number, recentMs: number): Promise<boolean> {
+  const now = Date.now()
+  const rows = await db
+    .select({ id: items.id })
+    .from(items)
+    .where(
+      and(
+        isNotNull(items.audio),
+        or(isNull(items.transcribedTs), gt(items.transcribedTs, now - recentMs)),
+        sql`coalesce(${items.transcribedTs}, ${now}) - ${queuedTs} >= ${maxWaitMs}`,
+      ),
+    )
+    .limit(1)
+  return rows.length > 0
 }
 
 /** List items for the triage UI / agent queries. */

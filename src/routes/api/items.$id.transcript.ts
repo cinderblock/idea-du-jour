@@ -6,13 +6,18 @@ import { AuthError, authenticate } from '../../server/tokens'
 /**
  * A remote worker's transcript for a voice capture: `{text, model, prompt?}`.
  * Appends `item.transcribed` and starts enrichment.
+ *
+ * A recording that already has its transcript (another worker got there first)
+ * answers `{duplicate: true}` and changes nothing. Asking for a better one goes
+ * through `/retranscribe`, which puts the recording back in the queue.
  */
 export const Route = createFileRoute('/api/items/$id/transcript')({
   server: {
     handlers: {
       POST: async ({ request, params }) => {
+        let tokenId: string
         try {
-          await authenticate(request, 'agent')
+          tokenId = (await authenticate(request, 'agent')).id
         } catch (e) {
           if (e instanceof AuthError) {
             return Response.json({ error: e.message }, { status: e.status })
@@ -32,12 +37,16 @@ export const Route = createFileRoute('/api/items/$id/transcript')({
         if (!data.item.audio) {
           return Response.json({ error: 'not a voice capture' }, { status: 400 })
         }
+        if (data.item.transcribedTs) {
+          return Response.json({ id: params.id, ok: true, duplicate: true })
+        }
         await recordTranscript({
           itemId: params.id,
           text: body.text,
           model: body.model,
           prompt: typeof body.prompt === 'string' ? body.prompt : undefined,
           actor: 'agent:whisper-worker',
+          tokenId,
         })
         return Response.json({ id: params.id, ok: true })
       },

@@ -26,6 +26,8 @@ export async function callWhisper(opts: {
   audio: Uint8Array<ArrayBuffer>
   mime: string
   filename: string
+  /** Give up after this long. Default 10 minutes; a CPU needs more. */
+  timeoutMs?: number
 }): Promise<string> {
   const form = new FormData()
   form.append('file', new Blob([opts.audio], { type: opts.mime }), opts.filename)
@@ -38,7 +40,7 @@ export async function callWhisper(opts: {
     method: 'POST',
     headers: opts.apiKey ? { Authorization: `Bearer ${opts.apiKey}` } : undefined,
     body: form,
-    signal: AbortSignal.timeout(10 * 60 * 1000),
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 10 * 60 * 1000),
   })
   if (!res.ok) {
     throw new Error(`whisper answered ${res.status}: ${(await res.text()).slice(0, 300)}`)
