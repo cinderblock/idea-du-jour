@@ -115,7 +115,8 @@ function applyTranscript(cur: Item, text: string): void {
   const parsed = parseCapture(text)
   cur.firstCapture = text
   cur.body = parsed.body
-  if (!cur.title) cur.title = parsed.title
+  // Replaced even when set: the old title came from the old transcript.
+  cur.title = parsed.title
   if (cur.kind === 'note') cur.kind = parsed.kind
   cur.tags = [...new Set([...cur.tags, ...parsed.tags])]
 }

@@ -18,7 +18,7 @@
  *
  *   bun run scripts/transcribe-worker.ts
  */
-import { callWhisper } from '../src/server/whisper'
+import { transcribe } from '../src/server/whisper'
 
 const base = need('IDJ_BASE_URL').replace(/\/+$/, '')
 const token = need('IDJ_AGENT_TOKEN')
@@ -110,7 +110,7 @@ async function runJob(job: Job): Promise<void> {
   if (!res.ok) throw new Error(`audio ${job.id} answered ${res.status}`)
   const audio = new Uint8Array(await res.arrayBuffer())
 
-  const text = await callWhisper({
+  const { text, prompt } = await transcribe({
     url: whisperUrl,
     apiKey: whisperKey,
     model,
@@ -125,13 +125,14 @@ async function runJob(job: Job): Promise<void> {
   const post = await fetch(`${base}${job.transcript}`, {
     method: 'POST',
     headers: { ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify({ text, model, prompt: job.prompt }),
+    body: JSON.stringify({ text, model, prompt }),
     signal: AbortSignal.timeout(30_000),
   })
   if (!post.ok) throw new Error(`transcript ${job.id} answered ${post.status}: ${(await post.text()).slice(0, 200)}`)
   const { duplicate } = (await post.json()) as { duplicate?: boolean }
   const outcome = duplicate ? 'already transcribed by another worker, dropped' : JSON.stringify(text.slice(0, 80))
-  log(`${job.id}: ${audio.byteLength} bytes in ${Date.now() - started} ms: ${outcome}`)
+  const retried = prompt === job.prompt ? '' : ' (looped, so tried again without the vocabulary)'
+  log(`${job.id}: ${audio.byteLength} bytes in ${Date.now() - started} ms${retried}: ${outcome}`)
 }
 
 let stopping = false

@@ -117,6 +117,11 @@ every 5 minutes; `bun run transcribe:pending` forces it.
   recording, the first transcript wins.
 - *Push:* set `TRANSCRIBE_URL` on the idj server and it calls Whisper itself.
 
+**When Whisper loops.** Background audio can make Whisper repeat one phrase for the rest of a
+recording. A looped transcript is caught and the recording tried again without the vocabulary,
+which is what sets the loop off. If every try loops, the phrase is kept once with a note that
+the recording may say more.
+
 **Knowing when it's stuck.** `GET /health` (no auth) answers 503 while a recording has waited
 5 minutes for its transcript, and for 5 minutes after a late one arrives, so an uptime monitor
 notices even when a standby picks up the work.
@@ -194,7 +199,7 @@ Sync, so syncing happens when the app is next open + online (nothing is lost). N
 
 ## Development
 
-See scripts: `bun run dev` · `typecheck` · `build` · `db:migrate` · `db:generate` ·
+See scripts: `bun run dev` · `typecheck` · `test` · `build` · `db:migrate` · `db:generate` ·
 `db:rebuild` (replay log → projection) · `token:mint <capture|agent> "<label>"` ·
 `icons:gen` (regenerate PWA icons) · `enrich:pending` (enrich items captured before a key existed) ·
 `transcribe:pending` (transcribe recordings that are still waiting).

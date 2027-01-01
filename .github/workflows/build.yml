@@ -52,6 +52,9 @@ jobs:
       - name: Typecheck
         run: bun run typecheck
 
+      - name: Test
+        run: bun run test
+
       - uses: docker/setup-buildx-action@v4
 
       - name: Log in to GHCR

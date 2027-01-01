@@ -4,7 +4,7 @@ import { enqueueEnrichment } from './enrich'
 import { env } from './env'
 import { getItem, listUntranscribed, transcribeItem } from './events'
 import { buildPrompt } from './glossary'
-import { NO_SPEECH, callWhisper } from './whisper'
+import { NO_SPEECH, transcribe } from './whisper'
 
 /**
  * Async transcription of voice captures, shaped like `enrich.ts`: capture
@@ -43,13 +43,12 @@ async function runTranscription(itemId: string): Promise<string | null> {
     if (!data?.item.audio || data.item.transcribedTs) return null
     const { audio } = data.item
 
-    const prompt = await buildPrompt()
-    const text = await callWhisper({
+    const { text, prompt } = await transcribe({
       url: env.transcribeUrl,
       apiKey: env.transcribeApiKey,
       model: env.transcribeModel,
       language: env.transcribeLanguage,
-      prompt,
+      prompt: await buildPrompt(),
       audio: await readAudio(audio),
       mime: audio.mime,
       filename: audio.file,
