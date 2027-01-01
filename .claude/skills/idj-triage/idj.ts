@@ -153,8 +153,9 @@ function localTime(ts: number): string {
 type Item = { id: string; createdTs: number; status: string; kind: string; firstCapture?: string; body?: string; audio?: unknown }
 type Event = { type: string; ts: number; payload?: { text?: string } }
 
+// The link is bare, in <...>, or a Markdown link (what T3's tools return).
 // Project names can hold parentheses: "(LibreHours (time-tracker))".
-const THREAD_RE = /T3 thread:\s*<?(t3-thread:\/\/[^\s>]+)>?\s*(?:\((.*)\))?\s*$/m
+const THREAD_RE = /T3 thread:\s*(?:\[.*\]\(|<)?(t3-thread:\/\/[^\s>)]+)[>)]?\s*(?:\((.*)\))?\s*$/m
 
 async function day(dayArg?: string, forId?: string) {
   // With --for and no date, use that capture's own day, so a capture held past
